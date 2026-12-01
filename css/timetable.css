@@ -40,8 +40,9 @@
 }
 .tt-table td.break { background: repeating-linear-gradient(-45deg, var(--surface-2), var(--surface-2) 6px, var(--surface-3) 6px, var(--surface-3) 12px); }
 .tt-table td.break .break-label { writing-mode: vertical-rl; transform: rotate(180deg); font-size: 0.78rem; color: var(--muted); margin: auto; display: block; text-align: center; padding: 6px 0; }
-.tt-table td.empty { height: 104px; }
-.tt-table td.lesson-cell { padding: 4px; height: 104px; vertical-align: top; }
+.tt-table td.empty { height: 118px; }
+.tt-table td.lesson-cell { padding: 4px; height: 118px; vertical-align: top; }
+.tt-table .lesson { height: 110px; min-height: 0; }
 
 .lesson {
   display: flex;
@@ -64,6 +65,8 @@
 }
 .lesson:hover { box-shadow: var(--shadow); }
 .lesson .ls-subject { font-weight: 600; font-size: 0.9rem; }
+.lesson .ls-subject, .lesson .ls-meta { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
+.lesson .ls-subject { -webkit-line-clamp: 2; }
 .lesson .ls-meta { color: var(--text-2); font-size: 0.8rem; }
 .lesson .ls-time { color: var(--muted); font-size: 0.78rem; margin-top: auto; }
 .lesson.cat-vocational { background: var(--cat-vocational); border-color: var(--cat-vocational-line); }

@@ -1,17 +1,10 @@
 // แสดงตารางเรียน/ตารางสอนบนหน้าเว็บ (กริดสำหรับจอใหญ่ + รายวันสำหรับจอเล็ก)
 import { html } from './dom.js';
-import { buildGrid, categoryClass } from '../core/grid.js';
+import { buildGrid, categoryClass, lessonMetaLines } from '../core/grid.js';
 import { openModal } from './feedback.js';
 
-function lessonMeta(l, view) {
-  const teachers = l.teacherNames.map((n, i) => (l.teacherPositions[i] ? `${n} (${l.teacherPositions[i]})` : n)).join(', ');
-  if (view === 'group') return [l.combined ? `ครูที่ปรึกษา: ${l.teacherNames.join(', ')}` : teachers, l.roomName];
-  if (view === 'teacher') return [l.combined ? `เรียนรวม ${l.groupNames.join(', ')}` : l.groupNames.join(', '), l.roomName];
-  return [l.groupNames.join(', '), l.teacherNames.join(', ')];
-}
-
-function lessonButton(l, view) {
-  const [m1, m2] = lessonMeta(l, view);
+function lessonButton(l, view, id) {
+  const [m1, m2] = lessonMetaLines(l, view, id);
   return html`<button type="button" class="lesson ${categoryClass(l.category)} ${l.late ? 'late' : ''}" data-lesson="${l.id}" aria-label="${l.subjectName} วัน${l.day} ${l.start} ถึง ${l.end} ${m1} ${m2}">
     <span class="ls-subject">${l.subjectName}</span>
     <span class="ls-meta">${m1}</span>
@@ -32,7 +25,7 @@ export function timetableHTML(result, view, id, { title, subtitle } = {}) {
       <th scope="row">${r.day}</th>
       ${r.cells.map((cell) => {
         if (cell.type === 'break') return ri === 0 ? html`<td class="break" rowspan="${grid.rows.length}"><span class="break-label">${cell.label}</span></td>` : '';
-        if (cell.type === 'lesson') return html`<td class="lesson-cell" colspan="${cell.span}">${cell.lessons.map((l) => lessonButton(l, view))}</td>`;
+        if (cell.type === 'lesson') return html`<td class="lesson-cell" colspan="${cell.span}">${cell.lessons.map((l) => lessonButton(l, view, id))}</td>`;
         return html`<td class="empty"></td>`;
       })}
     </tr>`,
@@ -49,7 +42,7 @@ export function timetableHTML(result, view, id, { title, subtitle } = {}) {
       <ul>${items.length
         ? items.map((l) => {
             const pre = lunch && !lunchShown && l.start >= lunch.end ? ((lunchShown = true), html`<li class="break-row">พักกลางวัน ${lunch.start}-${lunch.end} น.</li>`) : '';
-            return html`${pre}<li>${lessonButton(l, view)}</li>`;
+            return html`${pre}<li>${lessonButton(l, view, id)}</li>`;
           })
         : html`<li class="free">ไม่มีคาบเรียน</li>`}</ul>
     </section>`;
@@ -93,7 +86,7 @@ export function bindLessonDetails(root, getCtx) {
         <dt>วันและเวลา</dt><dd>วัน${l.day} ${l.start}-${l.end} น. (${l.periods} คาบ)</dd>
         <dt>คาบต่อสัปดาห์</dt><dd>${sub ? sub.periods : '-'} คาบ</dd>
         <dt>กลุ่มเรียน</dt><dd>${groups.map((g) => `${g.name} (${g.students || '-'} คน)`).join(', ') || l.groupNames.join(', ')}${l.combined ? ' (เรียนรวม)' : ''}</dd>
-        <dt>ครูผู้สอน</dt><dd>${teachers.map((t) => `${t.name} ตำแหน่ง${t.position || '-'} แผนก${t.department || '-'}`).join(', ') || l.teacherNames.join(', ')}</dd>
+        <dt>ครูผู้สอน</dt><dd>${l.combined && l.groupIds.length > 1 ? groups.map((g) => `${g.name}: ${dataset.teachers.find((t) => t.id === g.advisor)?.name || '-'}`).join(', ') : teachers.map((t) => `${t.name} ตำแหน่ง${t.position || '-'} แผนก${t.department || '-'}`).join(', ') || l.teacherNames.join(', ')}</dd>
         <dt>ห้อง/สถานที่</dt><dd>${l.roomName}${room ? ` (ประเภท${room.type})` : ''}</dd>
         ${l.late ? html`<dt>หมายเหตุ</dt><dd>เลิกหลังเวลาที่ไม่ควรเกิน</dd>` : ''}
       </dl>`,

@@ -22,7 +22,7 @@ function subjectsFor() {
   return [
     ...VOC_SUBJECTS.map((s) => ({ ...s, category: 'วิชาชีพเฉพาะ', teacherDepartment: 'คอมพิวเตอร์', combined: 'ไม่', advisorOnly: 'ไม่' })),
     ...GEN_SUBJECTS.map((s) => ({ ...s, category: 'วิชาสามัญ', roomType: '-', location: 'แผนกสามัญ', combined: 'ไม่', advisorOnly: 'ไม่' })),
-    { id: 'S11', name: 'ลูกเสือ', category: 'กิจกรรม', periods: 2, roomType: '-', location: 'สนามหน้าเสาธง (เรียนรวม)', combined: 'ใช่', advisorOnly: 'ใช่', fixedTime: 'พุธ 15:00-17:00' },
+    { id: 'S11', name: 'ลูกเสือ', category: 'กิจกรรม', periods: 2, roomType: '-', location: 'สนามหน้าเสาธง', combined: 'ใช่', advisorOnly: 'ใช่', fixedTime: 'พุธ 15:00-17:00' },
   ];
 }
 

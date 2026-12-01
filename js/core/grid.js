@@ -60,22 +60,36 @@ export function buildGrid(result, view, id) {
   return { columns: cols, rows, lessons };
 }
 
-/** ข้อความในช่องตามมุมมอง */
-export function cellLines(lesson, view) {
-  const teacher = lesson.teacherNames.map((n, i) => (lesson.teacherPositions[i] ? `${n} (${lesson.teacherPositions[i]})` : n));
-  const lines = [lesson.subjectName];
-  if (view === 'group') {
-    lines.push(lesson.combined ? `ครูที่ปรึกษา: ${lesson.teacherNames.join(', ')}` : teacher.join(', '));
-    lines.push(lesson.roomName);
-  } else if (view === 'teacher') {
-    lines.push(lesson.combined ? `เรียนรวม ${lesson.groupNames.join(', ')}` : lesson.groupNames.join(', '));
-    lines.push(lesson.roomName);
-  } else {
-    lines.push(lesson.groupNames.join(', '));
-    lines.push(lesson.teacherNames.join(', '));
+/**
+ * ข้อความ 2 บรรทัด (บรรทัดผู้สอน/กลุ่ม และบรรทัดสถานที่) ตามมุมมอง
+ * วิชาเรียนรวม (เช่น ลูกเสือ) แสดงแบบย่อ: เฉพาะครูที่ปรึกษาของกลุ่มที่ดูอยู่ และจำนวนกลุ่มที่เรียนรวม
+ */
+export function lessonMetaLines(l, view, id) {
+  const withPos = (i) => (l.teacherPositions[i] ? `${l.teacherNames[i]} (${l.teacherPositions[i]})` : l.teacherNames[i]);
+  const aligned = l.teacherIds.length === l.groupIds.length; // ครูที่ปรึกษาเรียงตามกลุ่ม
+  const n = l.groupIds.length;
+  if (l.combined && n > 1) {
+    const place = `${String(l.roomName || '').replace(/\s*\(?เรียนรวม\)?\s*/g, '').trim() || 'สถานที่รวม'} (เรียนรวม ${n} กลุ่ม)`;
+    if (view === 'group') {
+      const gi = l.groupIds.indexOf(id);
+      const t = aligned && gi >= 0 ? l.teacherNames[gi] : l.teacherNames.length === 1 ? l.teacherNames[0] : 'ครูที่ปรึกษาประจำกลุ่ม';
+      return [`ครูที่ปรึกษา: ${t}`, place];
+    }
+    if (view === 'teacher') {
+      const ti = l.teacherIds.indexOf(id);
+      const g = aligned && ti >= 0 ? l.groupNames[ti] : '';
+      return [g ? `ดูแลกลุ่ม ${g}` : `เรียนรวม ${n} กลุ่ม`, place];
+    }
+    return [`เรียนรวม ${n} กลุ่ม`, `ครูที่ปรึกษา ${l.teacherNames.length} คน`];
   }
-  lines.push(`${lesson.start}-${lesson.end} น.`);
-  return lines;
+  if (view === 'group') return [l.teacherNames.map((_, i) => withPos(i)).join(', '), l.roomName];
+  if (view === 'teacher') return [l.groupNames.join(', '), l.roomName];
+  return [l.groupNames.join(', '), l.teacherNames.join(', ')];
+}
+
+/** ข้อความในช่องตามมุมมอง (ใช้กับ Excel และ PDF) */
+export function cellLines(lesson, view, id) {
+  return [lesson.subjectName, ...lessonMetaLines(lesson, view, id), `${lesson.start}-${lesson.end} น.`];
 }
 
 export function categoryClass(category) {

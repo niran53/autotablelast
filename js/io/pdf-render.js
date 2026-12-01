@@ -172,7 +172,7 @@ function drawGrid(ctx, result, view, id, top) {
         ctx.fillRect(x + 1, y + 1, w - 2, rowH - 2);
         ctx.fillStyle = C[categoryClass(l.category)] || C['cat-other'];
         ctx.fillRect(x + 4, y + 4, w - 8, rowH - 8);
-        const lines = cellLines(l, view);
+        const lines = cellLines(l, view, id);
         let ty = y + 12;
         const maxW = w - 24;
         ctx.fillStyle = C.ink;

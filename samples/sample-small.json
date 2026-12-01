@@ -1,0 +1,336 @@
+{
+  "settings": {
+    "term": "1/2569",
+    "days": [
+      "จันทร์",
+      "อังคาร",
+      "พุธ",
+      "พฤหัสบดี",
+      "ศุกร์"
+    ],
+    "dayStart": "08:00",
+    "periodMinutes": 60,
+    "lunchStart": "12:00",
+    "lunchEnd": "13:00",
+    "preferredEnd": "17:00",
+    "latestEnd": "18:00",
+    "allowSplit": true
+  },
+  "teachers": [
+    {
+      "id": "T01",
+      "name": "ครูอภิชาต",
+      "department": "คอมพิวเตอร์",
+      "position": "หัวหน้าแผนก",
+      "minHours": 18,
+      "maxHours": 24,
+      "subjects": [],
+      "unavailable": [],
+      "avoid": [],
+      "teachDaily": true
+    },
+    {
+      "id": "T02",
+      "name": "ครูเมธา",
+      "department": "คอมพิวเตอร์",
+      "position": "ครูประจำ",
+      "minHours": 18,
+      "maxHours": 35,
+      "subjects": [],
+      "unavailable": [
+        {
+          "day": "จันทร์",
+          "start": "08:00",
+          "end": "12:00"
+        },
+        {
+          "day": "ศุกร์",
+          "start": "13:00",
+          "end": "17:00"
+        }
+      ],
+      "avoid": [],
+      "teachDaily": true
+    },
+    {
+      "id": "T03",
+      "name": "ครูวิไล",
+      "department": "คอมพิวเตอร์",
+      "position": "ครูประจำ",
+      "minHours": 18,
+      "maxHours": 35,
+      "subjects": [],
+      "unavailable": [],
+      "avoid": [],
+      "teachDaily": true
+    },
+    {
+      "id": "T04",
+      "name": "ครูอรยา",
+      "department": "สามัญ",
+      "position": "ครูแผนกสามัญ",
+      "minHours": 0,
+      "maxHours": 40,
+      "subjects": [
+        "S08"
+      ],
+      "unavailable": [],
+      "avoid": [],
+      "teachDaily": false
+    },
+    {
+      "id": "T05",
+      "name": "ครูธนา",
+      "department": "สามัญ",
+      "position": "ครูแผนกสามัญ",
+      "minHours": 0,
+      "maxHours": 40,
+      "subjects": [
+        "S10"
+      ],
+      "unavailable": [],
+      "avoid": [],
+      "teachDaily": false
+    },
+    {
+      "id": "T06",
+      "name": "ครูนฤมล",
+      "department": "สามัญ",
+      "position": "ครูแผนกสามัญ",
+      "minHours": 0,
+      "maxHours": 40,
+      "subjects": [
+        "S09"
+      ],
+      "unavailable": [],
+      "avoid": [],
+      "teachDaily": false
+    }
+  ],
+  "groups": [
+    {
+      "id": "G1",
+      "name": "ปวช.1/1",
+      "level": "ปวช.1",
+      "students": 18,
+      "advisor": "T01"
+    },
+    {
+      "id": "G2",
+      "name": "ปวช.1/2",
+      "level": "ปวช.1",
+      "students": 17,
+      "advisor": "T02"
+    },
+    {
+      "id": "G3",
+      "name": "ปวช.1/3",
+      "level": "ปวช.1",
+      "students": 15,
+      "advisor": "T03"
+    }
+  ],
+  "rooms": [
+    {
+      "id": "R01",
+      "name": "ห้องคอมพิวเตอร์ 1",
+      "type": "คอมพิวเตอร์",
+      "typeKey": "คอมพิวเตอร์",
+      "capacity": 0
+    },
+    {
+      "id": "R02",
+      "name": "ห้องคอมพิวเตอร์ 2",
+      "type": "คอมพิวเตอร์",
+      "typeKey": "คอมพิวเตอร์",
+      "capacity": 0
+    },
+    {
+      "id": "R03",
+      "name": "ห้องทฤษฎี 1",
+      "type": "ทฤษฎี",
+      "typeKey": "ทฤษฎี",
+      "capacity": 0
+    },
+    {
+      "id": "R04",
+      "name": "ห้องทฤษฎี 2",
+      "type": "ทฤษฎี",
+      "typeKey": "ทฤษฎี",
+      "capacity": 0
+    }
+  ],
+  "subjects": [
+    {
+      "id": "S01",
+      "name": "การเขียนโปรแกรมคอมพิวเตอร์",
+      "category": "วิชาชีพเฉพาะ",
+      "periods": 4,
+      "roomType": "คอมพิวเตอร์",
+      "roomTypeKey": "คอมพิวเตอร์",
+      "location": "",
+      "teacherDepartment": "คอมพิวเตอร์",
+      "teachers": [],
+      "combined": false,
+      "advisorOnly": false,
+      "fixedTime": [],
+      "groups": []
+    },
+    {
+      "id": "S02",
+      "name": "การพัฒนาโปรแกรมบนอุปกรณ์พกพา",
+      "category": "วิชาชีพเฉพาะ",
+      "periods": 4,
+      "roomType": "คอมพิวเตอร์",
+      "roomTypeKey": "คอมพิวเตอร์",
+      "location": "",
+      "teacherDepartment": "คอมพิวเตอร์",
+      "teachers": [],
+      "combined": false,
+      "advisorOnly": false,
+      "fixedTime": [],
+      "groups": []
+    },
+    {
+      "id": "S03",
+      "name": "ไมโครคอนโทรลเลอร์",
+      "category": "วิชาชีพเฉพาะ",
+      "periods": 4,
+      "roomType": "คอมพิวเตอร์",
+      "roomTypeKey": "คอมพิวเตอร์",
+      "location": "",
+      "teacherDepartment": "คอมพิวเตอร์",
+      "teachers": [],
+      "combined": false,
+      "advisorOnly": false,
+      "fixedTime": [],
+      "groups": []
+    },
+    {
+      "id": "S04",
+      "name": "วงจรพัลส์และดิจิทัล",
+      "category": "วิชาชีพเฉพาะ",
+      "periods": 4,
+      "roomType": "ทฤษฎี",
+      "roomTypeKey": "ทฤษฎี",
+      "location": "",
+      "teacherDepartment": "คอมพิวเตอร์",
+      "teachers": [],
+      "combined": false,
+      "advisorOnly": false,
+      "fixedTime": [],
+      "groups": []
+    },
+    {
+      "id": "S05",
+      "name": "อุปกรณ์อิเล็กทรอนิกส์และวงจร",
+      "category": "วิชาชีพเฉพาะ",
+      "periods": 4,
+      "roomType": "ทฤษฎี",
+      "roomTypeKey": "ทฤษฎี",
+      "location": "",
+      "teacherDepartment": "คอมพิวเตอร์",
+      "teachers": [],
+      "combined": false,
+      "advisorOnly": false,
+      "fixedTime": [],
+      "groups": []
+    },
+    {
+      "id": "S06",
+      "name": "การใช้โปรแกรมคอมพิวเตอร์กราฟิก",
+      "category": "วิชาชีพเฉพาะ",
+      "periods": 4,
+      "roomType": "คอมพิวเตอร์",
+      "roomTypeKey": "คอมพิวเตอร์",
+      "location": "",
+      "teacherDepartment": "คอมพิวเตอร์",
+      "teachers": [],
+      "combined": false,
+      "advisorOnly": false,
+      "fixedTime": [],
+      "groups": []
+    },
+    {
+      "id": "S07",
+      "name": "คณิตศาสตร์คอมพิวเตอร์",
+      "category": "วิชาชีพเฉพาะ",
+      "periods": 2,
+      "roomType": "ทฤษฎี",
+      "roomTypeKey": "ทฤษฎี",
+      "location": "",
+      "teacherDepartment": "คอมพิวเตอร์",
+      "teachers": [],
+      "combined": false,
+      "advisorOnly": false,
+      "fixedTime": [],
+      "groups": []
+    },
+    {
+      "id": "S08",
+      "name": "ภาษาไทย",
+      "category": "วิชาสามัญ",
+      "periods": 2,
+      "roomType": "",
+      "roomTypeKey": "",
+      "location": "แผนกสามัญ",
+      "teacherDepartment": "",
+      "teachers": [],
+      "combined": false,
+      "advisorOnly": false,
+      "fixedTime": [],
+      "groups": []
+    },
+    {
+      "id": "S09",
+      "name": "ภาษาอังกฤษ",
+      "category": "วิชาสามัญ",
+      "periods": 2,
+      "roomType": "",
+      "roomTypeKey": "",
+      "location": "แผนกสามัญ",
+      "teacherDepartment": "",
+      "teachers": [],
+      "combined": false,
+      "advisorOnly": false,
+      "fixedTime": [],
+      "groups": []
+    },
+    {
+      "id": "S10",
+      "name": "วิทยาศาสตร์",
+      "category": "วิชาสามัญ",
+      "periods": 2,
+      "roomType": "",
+      "roomTypeKey": "",
+      "location": "แผนกสามัญ",
+      "teacherDepartment": "",
+      "teachers": [],
+      "combined": false,
+      "advisorOnly": false,
+      "fixedTime": [],
+      "groups": []
+    },
+    {
+      "id": "S11",
+      "name": "ลูกเสือ",
+      "category": "กิจกรรม",
+      "periods": 2,
+      "roomType": "",
+      "roomTypeKey": "",
+      "location": "สนามหน้าเสาธง (เรียนรวม)",
+      "teacherDepartment": "",
+      "teachers": [],
+      "combined": true,
+      "advisorOnly": true,
+      "fixedTime": [
+        {
+          "day": "พุธ",
+          "start": "15:00",
+          "end": "17:00"
+        }
+      ],
+      "groups": []
+    }
+  ]
+}

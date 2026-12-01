@@ -65,7 +65,7 @@ function gridSheet(result, view, id, title, subtitle) {
       const ci = cell.col + 1;
       if (cell.type === 'break') line[ci] = { v: '', s: XS.lunch };
       else if (cell.type === 'lesson') {
-        line[ci] = { v: cellLines(cell.lessons[0], view).join('\n'), s: XS.center };
+        line[ci] = { v: cellLines(cell.lessons[0], view, id).join('\n'), s: XS.center };
         if (cell.span > 1) merges.push(`${indexToCol(ci)}${rowIdx}:${indexToCol(ci + cell.span - 1)}${rowIdx}`);
       }
     }
