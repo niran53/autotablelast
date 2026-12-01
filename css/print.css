@@ -1,0 +1,12 @@
+/* การพิมพ์: แสดงเฉพาะตาราง ซ่อนเมนูและปุ่ม */
+@page { size: A4 landscape; margin: 10mm; }
+html, body { background: #fff !important; color: #000 !important; font-size: 11pt; }
+.topbar, .sidebar, .nav-backdrop, .page-actions, .no-print, .tabs, .chips, .toast-region, .run-controls, .modal-backdrop { display: none !important; }
+.app-shell { display: block; }
+.main { padding: 0; }
+.card { box-shadow: none; border: 0; padding: 0; }
+.tt { display: block !important; overflow: visible; border: 1px solid #999; }
+.tt-days { display: none !important; }
+.tt-table { min-width: 0; }
+.tt-block { break-inside: avoid; page-break-after: always; }
+.lesson { box-shadow: none; }

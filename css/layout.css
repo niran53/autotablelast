@@ -1,0 +1,212 @@
+/* โครงหน้าเว็บ: แถบบน เมนูด้านข้าง พื้นที่เนื้อหา และการปรับตามขนาดหน้าจอ */
+.app-shell {
+  display: grid;
+  grid-template-columns: var(--sidebar-w) 1fr;
+  grid-template-rows: var(--topbar-h) 1fr;
+  grid-template-areas:
+    'top top'
+    'side main';
+  min-height: 100vh;
+}
+
+.topbar {
+  grid-area: top;
+  min-width: 0;
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 20px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.brand {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-decoration: none;
+  color: var(--text);
+  min-width: 0;
+}
+.brand-mark {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 10px;
+  background: var(--primary) url('../assets/favicon.svg') center / cover no-repeat;
+}
+.brand-text { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
+.brand-text strong { font-size: 1.02rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.brand-text small { color: var(--muted); }
+
+.topbar-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.size-switch {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.size-switch button {
+  border: 0;
+  background: transparent;
+  color: var(--text-2);
+  font-family: inherit;
+  width: 34px;
+  height: 34px;
+  cursor: pointer;
+  line-height: 1;
+}
+.size-switch button[data-size='sm'] { font-size: 13px; }
+.size-switch button[data-size='md'] { font-size: 16px; }
+.size-switch button[data-size='lg'] { font-size: 20px; }
+.size-switch button[aria-pressed='true'] { background: var(--primary-soft); color: var(--primary-strong); font-weight: 600; }
+
+.nav-toggle { display: none; }
+
+.sidebar {
+  grid-area: side;
+  position: sticky;
+  top: var(--topbar-h);
+  height: calc(100vh - var(--topbar-h));
+  display: flex;
+  flex-direction: column;
+  padding: 18px 14px;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+}
+
+.nav-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.nav-steps a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  text-decoration: none;
+  color: var(--text-2);
+  font-weight: 500;
+  line-height: 1.3;
+}
+.nav-steps a small { display: block; color: var(--muted); font-weight: 400; font-size: 0.78rem; }
+.nav-steps a:hover { background: var(--surface-2); }
+.nav-steps a[aria-current='page'] { background: var(--primary-soft); color: var(--primary-strong); }
+.nav-steps a[aria-current='page'] small { color: var(--primary-strong); }
+.nav-ico {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--surface-2);
+  color: inherit;
+}
+.nav-steps a[aria-current='page'] .nav-ico { background: var(--primary); color: var(--primary-ink); }
+.nav-ico svg { width: 18px; height: 18px; }
+
+.sidebar-foot { margin-top: auto; display: grid; gap: 10px; padding-top: 16px; }
+.db-status {
+  font-size: 0.85rem;
+  color: var(--muted);
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.db-status .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--border-strong); flex: none; }
+.db-status.on .dot { background: var(--success); }
+
+.main {
+  grid-area: main;
+  min-width: 0;
+  padding: 28px clamp(16px, 3vw, 40px) 60px;
+}
+.main:focus { outline: none; }
+.view { max-width: 1320px; margin: 0 auto; }
+
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 22px;
+}
+.page-head p { color: var(--muted); margin: 0; max-width: 70ch; }
+.page-head .eyebrow { color: var(--primary); font-weight: 600; font-size: 0.85rem; margin-bottom: 2px; }
+.page-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.stack { display: grid; gap: 18px; }
+.stack > *, .grid-2 > *, .grid-3 > *, .grid-4 > *, .grid-run > *, .tt-block > * { min-width: 0; }
+.grid-run { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.spacer { flex: 1; }
+
+.nav-backdrop {
+  position: fixed;
+  inset: var(--topbar-h) 0 0 0;
+  background: rgba(10, 20, 28, 0.4);
+  z-index: 24;
+}
+
+@media (max-width: 1100px) {
+  .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 960px) {
+  .app-shell {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'top'
+      'main';
+  }
+  .nav-toggle { display: inline-grid; }
+  .sidebar {
+    position: fixed;
+    top: var(--topbar-h);
+    left: 0;
+    bottom: 0;
+    height: auto;
+    width: min(300px, 86vw);
+    z-index: 25;
+    transform: translateX(-102%);
+    transition: transform 0.22s ease;
+    box-shadow: var(--shadow-lg);
+  }
+  .sidebar.open { transform: translateX(0); }
+  .grid-2, .grid-run { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 640px) {
+  :root { --topbar-h: 58px; }
+  .topbar { padding: 0 12px; gap: 8px; }
+  .brand-text small { display: none; }
+  .size-switch { display: none; }
+  #guideButton { display: none; }
+  .grid-3 { grid-template-columns: 1fr; }
+  .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .grid-4 .stat { flex-direction: column; align-items: flex-start; gap: 8px; padding: 14px; }
+  .main { padding: 20px 14px 48px; }
+  h1 { font-size: 1.35rem; }
+}
+
+@media (max-width: 400px) {
+  .brand-text strong { font-size: 0.92rem; }
+}

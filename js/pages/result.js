@@ -1,0 +1,263 @@
+// หน้าผลลัพธ์: ตารางรายกลุ่ม รายครู รายห้อง รายการคาบ ภาระงาน ผลตรวจเงื่อนไข และการส่งออก
+import { html, render, $, $$ } from '../ui/dom.js';
+import { icon } from '../ui/icons.js';
+import { toast, openModal } from '../ui/feedback.js';
+import { state, subscribe } from '../core/store.js';
+import { normalizeDataset } from '../core/model.js';
+import { verifyResult } from '../scheduler/verify.js';
+import { timetableHTML, legendHTML, bindLessonDetails } from '../ui/timetable-view.js';
+import { exportCSV, exportJSON, exportXLSX, exportPDF } from '../io/exporters.js';
+import * as db from '../core/supabase.js';
+
+let tab = 'groups';
+const selection = { groups: 'all', teachers: 'all', rooms: 'all' };
+let lessonFilter = '';
+let ctx = null; // { dataset, result, verification }
+
+function compute() {
+  if (!state.result) return null;
+  const { dataset } = normalizeDataset(state.dataset);
+  const verification = verifyResult(dataset, state.result);
+  return { dataset, result: state.result, verification };
+}
+
+function selector(kind, items, label) {
+  return html`<div class="chips" role="group" aria-label="เลือก${label}">
+    <button class="chip" type="button" data-sel="${kind}" data-id="all" aria-pressed="${selection[kind] === 'all'}">ทั้งหมด</button>
+    ${items.map((i) => html`<button class="chip" type="button" data-sel="${kind}" data-id="${i.id}" aria-pressed="${selection[kind] === i.id}">${i.name}</button>`)}
+  </div>`;
+}
+
+function groupsTab() {
+  const { dataset, result, verification } = ctx;
+  const list = selection.groups === 'all' ? dataset.groups : dataset.groups.filter((g) => g.id === selection.groups);
+  return html`${selector('groups', dataset.groups, 'กลุ่มเรียน')}
+    <div style="margin-top:16px">${list.map((g) => {
+      const s = verification.groupSummary.find((x) => x.id === g.id);
+      return timetableHTML(result, 'group', g.id, { title: `ตารางเรียน กลุ่ม ${g.name}`, subtitle: `ครูที่ปรึกษา ${s?.advisor || '-'} | นักเรียน ${g.students || '-'} คน | เรียน ${s?.hours || 0} คาบ/สัปดาห์` });
+    })}</div>${legendHTML()}`;
+}
+
+function teachersTab() {
+  const { dataset, result, verification } = ctx;
+  const list = selection.teachers === 'all' ? dataset.teachers : dataset.teachers.filter((t) => t.id === selection.teachers);
+  return html`${selector('teachers', dataset.teachers, 'ครู')}
+    <div style="margin-top:16px">${list.map((t) => {
+      const s = verification.teacherSummary.find((x) => x.id === t.id);
+      return timetableHTML(result, 'teacher', t.id, { title: `ตารางสอน ${t.name}`, subtitle: `ตำแหน่ง ${t.position || '-'} | แผนก ${t.department || '-'} | สอน ${s?.hours || 0} ชม./สัปดาห์ (กำหนด ${t.minHours}-${t.maxHours})` });
+    })}</div>${legendHTML()}`;
+}
+
+function roomsTab() {
+  const { dataset, result, verification } = ctx;
+  if (!dataset.rooms.length) return html`<p class="muted">ไม่มีข้อมูลห้องเรียน</p>`;
+  const list = selection.rooms === 'all' ? dataset.rooms : dataset.rooms.filter((r) => r.id === selection.rooms);
+  return html`${selector('rooms', dataset.rooms, 'ห้อง')}
+    <div style="margin-top:16px">${list.map((r) => {
+      const s = verification.roomSummary.find((x) => x.id === r.id);
+      return timetableHTML(result, 'room', r.id, { title: `ตารางการใช้ ${r.name}`, subtitle: `ประเภท ${r.type || '-'} | ใช้งาน ${s?.hours || 0} คาบ (${s?.usage || 0}% ของเวลาทั้งหมด)` });
+    })}</div>${legendHTML()}`;
+}
+
+function lessonsTab() {
+  const { result } = ctx;
+  const q = lessonFilter.trim().toLowerCase();
+  const rows = result.lessons.filter((l) => !q || [l.day, l.subjectName, l.subjectId, l.groupNames.join(' '), l.teacherNames.join(' '), l.roomName, l.teacherPositions.join(' ')].join(' ').toLowerCase().includes(q));
+  return html`<div class="stack">
+    <div class="search"><label class="sr-only" for="lessonSearch">ค้นหารายการคาบ</label>${icon('search')}<input class="input" id="lessonSearch" type="search" placeholder="ค้นหาวัน วิชา กลุ่ม ครู หรือห้อง" value="${lessonFilter}" /></div>
+    <p class="muted" style="margin:0">แสดง ${rows.length} จาก ${result.lessons.length} รายการ</p>
+    <div class="table-wrap table-scroll"><table class="table">
+      <thead><tr><th>วัน</th><th>เวลา</th><th class="num">คาบ</th><th>กลุ่มเรียน</th><th>รหัสวิชา</th><th>ชื่อวิชา</th><th>ครูผู้สอน</th><th>ตำแหน่ง</th><th>ห้อง/สถานที่</th><th>หมายเหตุ</th></tr></thead>
+      <tbody>${rows.map(
+        (l) => html`<tr>
+          <td class="nowrap">${l.day || '-'}</td><td class="nowrap">${l.placed ? `${l.start}-${l.end}` : '-'}</td><td class="num">${l.periods}</td>
+          <td class="wrap">${l.groupNames.join(', ')}</td><td>${l.subjectId}</td><td class="wrap">${l.subjectName}</td><td class="wrap">${l.teacherNames.join(', ')}</td><td>${l.teacherPositions.join(', ')}</td><td>${l.roomName || '-'}</td>
+          <td>${!l.placed ? html`<span class="badge badge-bad">ยังจัดไม่ได้</span>` : ''}${l.combined ? html`<span class="badge badge-info">เรียนรวม</span>` : ''}${l.late ? html`<span class="badge badge-warn">เลิกช้า</span>` : ''}</td>
+        </tr>`,
+      )}</tbody>
+    </table></div>
+  </div>`;
+}
+
+function loadTab() {
+  const { result, verification } = ctx;
+  const days = result.timeModel.days;
+  return html`<div class="stack">
+    <div class="table-wrap"><table class="table">
+      <caption class="sr-only">ภาระงานสอนของครู</caption>
+      <thead><tr><th>ครูผู้สอน</th><th>ตำแหน่ง</th><th>แผนก</th><th class="num">ชั่วโมงรวม</th><th class="num">กำหนด</th>${days.map((d) => html`<th class="num">${d}</th>`)}<th>วิชาที่สอน</th><th>สถานะ</th></tr></thead>
+      <tbody>${verification.teacherSummary.map(
+        (t) => html`<tr><td>${t.name}</td><td>${t.position || '-'}</td><td>${t.department || '-'}</td><td class="num"><strong>${t.hours}</strong></td><td class="num">${t.minHours}-${t.maxHours}</td>${t.perDay.map((h) => html`<td class="num">${h || '-'}</td>`)}<td class="wrap">${t.subjects.join(', ') || '-'}</td><td><span class="badge ${t.status === 'ผ่าน' ? 'badge-ok' : 'badge-bad'}">${t.status}</span></td></tr>`,
+      )}</tbody>
+    </table></div>
+    <div class="grid-2">
+      <div class="table-wrap"><table class="table"><caption class="sr-only">สรุปกลุ่มเรียน</caption>
+        <thead><tr><th>กลุ่มเรียน</th><th class="num">นักเรียน</th><th>ครูที่ปรึกษา</th><th class="num">คาบ/สัปดาห์</th><th>เลิกเรียนล่าสุด</th></tr></thead>
+        <tbody>${verification.groupSummary.map((g) => html`<tr><td>${g.name}</td><td class="num">${g.students || '-'}</td><td>${g.advisor}</td><td class="num">${g.hours}</td><td>${g.lastEnd.map((e, i) => `${days[i].slice(0, 2)} ${e}`).join(', ')}</td></tr>`)}</tbody>
+      </table></div>
+      <div class="table-wrap"><table class="table"><caption class="sr-only">การใช้ห้อง</caption>
+        <thead><tr><th>ห้อง</th><th>ประเภท</th><th class="num">ใช้งาน (คาบ)</th><th class="num">อัตราการใช้</th></tr></thead>
+        <tbody>${verification.roomSummary.length ? verification.roomSummary.map((r) => html`<tr><td>${r.name}</td><td>${r.type}</td><td class="num">${r.hours}</td><td class="num">${r.usage}%</td></tr>`) : html`<tr><td colspan="4" class="table-empty">ไม่มีข้อมูลห้อง</td></tr>`}</tbody>
+      </table></div>
+    </div>
+  </div>`;
+}
+
+function checksTab() {
+  const { verification } = ctx;
+  const group = (type, title) => html`<h3 style="margin-top:8px">${title}</h3><ul class="checks">${verification.checks
+    .filter((c) => c.type === type)
+    .map(
+      (c) => html`<li class="check-item ${c.ok ? 'ok' : 'bad'} ${type}">
+        <span class="ci-ico" aria-hidden="true">${icon(c.ok ? 'check' : type === 'hard' ? 'x' : 'alert')}</span>
+        <div><div class="ci-title">${c.label} <span class="badge ${c.ok ? 'badge-ok' : type === 'hard' ? 'badge-bad' : 'badge-warn'}">${c.ok ? 'ผ่าน' : 'ไม่ผ่าน'}</span></div>
+        <ul class="ci-detail">${c.detail.map((d) => html`<li>${d}</li>`)}</ul></div>
+      </li>`,
+    )}</ul>`;
+  return html`${group('hard', 'เงื่อนไขที่ต้องเป็นไปตาม')}${group('soft', 'เงื่อนไขที่ควรทำ (ถ้าเป็นไปได้)')}`;
+}
+
+function view() {
+  if (!ctx) {
+    return html`<div class="page-head"><div><div class="eyebrow">ขั้นที่ 3</div><h1>ผลลัพธ์และส่งออก</h1></div></div>
+      <div class="card empty-state"><span class="es-ico">${icon('table')}</span><h2>ยังไม่มีตารางผลลัพธ์</h2><p>ไปที่หน้าจัดตารางแล้วกดปุ่ม "เริ่ม" หรือนำเข้าไฟล์ JSON ที่ส่งออกจากระบบนี้</p><a class="btn btn-primary" href="#/schedule">${icon('cpu')} ไปหน้าจัดตาราง</a></div>`;
+  }
+  const { dataset, result, verification } = ctx;
+  const hard = verification.checks.filter((c) => c.type === 'hard');
+  const soft = verification.checks.filter((c) => c.type === 'soft');
+  const ok = verification.hardFailed === 0;
+  const placedHours = result.lessons.filter((l) => l.placed).reduce((a, l) => a + l.periods * l.groupIds.length, 0);
+  const tabs = [
+    ['groups', 'ตารางกลุ่มเรียน', dataset.groups.length],
+    ['teachers', 'ตารางสอนครู', dataset.teachers.length],
+    ['rooms', 'ตารางห้อง', dataset.rooms.length],
+    ['lessons', 'รายการคาบทั้งหมด', result.lessons.length],
+    ['load', 'ภาระงานสอน'],
+    ['checks', 'ตรวจเงื่อนไข', verification.hardFailed + verification.softFailed || undefined],
+  ];
+  const body = { groups: groupsTab, teachers: teachersTab, rooms: roomsTab, lessons: lessonsTab, load: loadTab, checks: checksTab }[tab]();
+  return html`
+    <div class="page-head">
+      <div>
+        <div class="eyebrow">ขั้นที่ 3</div>
+        <h1>ผลลัพธ์และส่งออก</h1>
+        <p>ภาคเรียน ${result.term || '-'} | สร้างเมื่อ ${new Date(result.createdAt).toLocaleString('th-TH')} | กดที่ช่องวิชาเพื่อดูรายละเอียด</p>
+      </div>
+      <div class="page-actions">
+        <button class="btn" type="button" data-exp="csv">${icon('download')} CSV</button>
+        <button class="btn" type="button" data-exp="xlsx">${icon('download')} Excel</button>
+        <button class="btn" type="button" data-exp="json">${icon('download')} JSON</button>
+        <button class="btn btn-primary" type="button" data-exp="pdf">${icon('download')} PDF</button>
+        <button class="btn btn-ghost" type="button" data-exp="print">${icon('printer')} พิมพ์</button>
+        ${db.isConfigured() ? html`<button class="btn btn-outline" type="button" data-exp="cloud">${icon('cloud')} บันทึกขึ้น Supabase</button>` : ''}
+      </div>
+    </div>
+
+    <div class="grid-4" style="margin-bottom:18px">
+      <div class="card stat ${ok ? 'ok' : 'bad'}"><span class="stat-ico">${icon(ok ? 'check' : 'alert')}</span><div><div class="stat-value">${hard.length - verification.hardFailed}/${hard.length}</div><div class="stat-label">เงื่อนไขบังคับที่ผ่าน</div></div></div>
+      <div class="card stat ${verification.softFailed ? 'warn' : 'ok'}"><span class="stat-ico">${icon('sparkle')}</span><div><div class="stat-value">${soft.length - verification.softFailed}/${soft.length}</div><div class="stat-label">เงื่อนไขที่ควรทำที่ผ่าน</div></div></div>
+      <div class="card stat"><span class="stat-ico">${icon('layers')}</span><div><div class="stat-value">${placedHours}</div><div class="stat-label">คาบเรียนที่จัดแล้ว (รวมทุกกลุ่ม)</div></div></div>
+      <div class="card stat"><span class="stat-ico">${icon('clock')}</span><div><div class="stat-value">${(result.meta.elapsedMs / 1000).toFixed(1)} วิ</div><div class="stat-label">เวลาที่ใช้จัดตาราง</div></div></div>
+    </div>
+
+    ${ok ? '' : html`<div class="alert alert-bad" style="margin-bottom:18px">${icon('alert')}<div class="alert-body"><div class="alert-title">ตารางนี้ยังผิดเงื่อนไขบังคับ ${verification.hardFailed} ข้อ</div>ดูรายละเอียดที่แท็บ "ตรวจเงื่อนไข" แล้วลองจัดใหม่หรือปรับข้อมูล</div></div>`}
+
+    <div class="card">
+      <div class="tabs" role="tablist" aria-label="มุมมองผลลัพธ์">
+        ${tabs.map(([k, label, n]) => html`<button class="tab" role="tab" type="button" id="rtab-${k}" aria-selected="${tab === k}" aria-controls="rpanel" data-rtab="${k}">${label}${n !== undefined ? html`<span class="count">${n}</span>` : ''}</button>`)}
+      </div>
+      <div id="rpanel" role="tabpanel" aria-labelledby="rtab-${tab}">${body}</div>
+    </div>`;
+}
+
+function openPdfDialog() {
+  const { dataset, result, verification } = ctx;
+  openModal({
+    title: 'ส่งออกเป็น PDF',
+    body: html`<form id="pdfForm" class="stack">
+      <p class="muted" style="margin:0">เลือกเนื้อหาที่ต้องการ ไฟล์เป็นกระดาษ A4 แนวนอน หน้าละหนึ่งตาราง</p>
+      <label class="check"><input type="checkbox" name="summary" checked /> สรุปภาระงานสอนและรายงานเงื่อนไข</label>
+      <label class="check"><input type="checkbox" name="groups" checked /> ตารางเรียนทุกกลุ่ม (${dataset.groups.length} หน้า)</label>
+      <label class="check"><input type="checkbox" name="teachers" checked /> ตารางสอนครูทุกคน (${dataset.teachers.length} หน้า)</label>
+      <label class="check"><input type="checkbox" name="rooms" /> ตารางการใช้ห้องทุกห้อง (${dataset.rooms.length} หน้า)</label>
+      <div id="pdfProgress" aria-live="polite"></div>
+    </form>`,
+    footer: html`<button class="btn" type="button" data-close>ยกเลิก</button><button class="btn btn-primary" type="submit" form="pdfForm">${icon('download')} สร้างไฟล์ PDF</button>`,
+    onOpen(modal, close) {
+      const form = $('#pdfForm', modal);
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const sections = { summary: form.summary.checked, groups: form.groups.checked, teachers: form.teachers.checked, rooms: form.rooms.checked };
+        if (!Object.values(sections).some(Boolean)) return toast('เลือกอย่างน้อย 1 หัวข้อ', 'bad');
+        const out = $('#pdfProgress', modal);
+        $$('button', modal).forEach((b) => (b.disabled = true));
+        try {
+          const n = await exportPDF(dataset, result, verification, sections, (d, t) => {
+            out.innerHTML = String(html`<div class="row" style="margin-bottom:6px"><span class="spinner"></span> กำลังสร้างหน้า ${d}/${t}</div><div class="progress"><div class="progress-bar" style="width:${Math.round((d / t) * 100)}%"></div></div>`);
+          });
+          toast(`สร้าง PDF ${n} หน้าแล้ว`, 'ok');
+          close();
+        } catch (err) {
+          toast(`สร้าง PDF ไม่สำเร็จ: ${err.message}`, 'bad', 6000);
+          $$('button', modal).forEach((b) => (b.disabled = false));
+        }
+      });
+    },
+  });
+}
+
+export function mount(el) {
+  ctx = compute();
+  const draw = () => render(el, view());
+  draw();
+  bindLessonDetails(el, () => ctx);
+  const unsub = subscribe((change) => {
+    if (change === 'result' || change === 'dataset') {
+      ctx = compute();
+      draw();
+    }
+  });
+  el.addEventListener('click', async (e) => {
+    const t = e.target.closest('[data-rtab]');
+    if (t) {
+      tab = t.dataset.rtab;
+      draw();
+      $(`#rtab-${tab}`, el)?.focus();
+      return;
+    }
+    const s = e.target.closest('[data-sel]');
+    if (s) {
+      selection[s.dataset.sel] = s.dataset.id;
+      draw();
+      return;
+    }
+    const x = e.target.closest('[data-exp]');
+    if (!x || !ctx) return;
+    const { dataset, result, verification } = ctx;
+    try {
+      if (x.dataset.exp === 'csv') exportCSV(result);
+      if (x.dataset.exp === 'xlsx') exportXLSX(dataset, result, verification);
+      if (x.dataset.exp === 'json') exportJSON(dataset, result, verification);
+      if (x.dataset.exp === 'pdf') return openPdfDialog();
+      if (x.dataset.exp === 'print') return window.print();
+      if (x.dataset.exp === 'cloud') {
+        await db.saveTimetable({ projectId: state.projectId, name: `ตารางสอน ${result.term || ''} ${new Date().toLocaleString('th-TH')}`.trim(), result, verification });
+        return toast('บันทึกตารางขึ้น Supabase แล้ว', 'ok');
+      }
+      toast('ดาวน์โหลดไฟล์แล้ว', 'ok');
+    } catch (err) {
+      toast(err.message || String(err), 'bad', 6000);
+    }
+  });
+  el.addEventListener('input', (e) => {
+    if (e.target.id === 'lessonSearch') {
+      lessonFilter = e.target.value;
+      const pos = e.target.selectionStart;
+      draw();
+      const i = $('#lessonSearch', el);
+      i.focus();
+      i.setSelectionRange(pos, pos);
+    }
+  });
+  return unsub;
+}

@@ -1,0 +1,99 @@
+/* ตารางเรียน/ตารางสอนแบบกริด และมุมมองรายวันสำหรับจอเล็ก */
+.tt {
+  --day-w: 104px;
+  --break-w: 44px;
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.tt-table {
+  width: 100%;
+  min-width: 860px;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  font-size: 0.86rem;
+}
+.tt-table th, .tt-table td { border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 0; }
+.tt-table tr > *:last-child { border-right: 0; }
+.tt-table tbody tr:last-child > * { border-bottom: 0; }
+.tt-table thead th {
+  background: var(--surface-2);
+  padding: 8px 4px;
+  text-align: center;
+  font-weight: 600;
+  color: var(--text-2);
+  line-height: 1.3;
+}
+.tt-table thead th small { display: block; font-weight: 400; color: var(--muted); font-size: 0.78rem; }
+.tt-table thead th.late { background: var(--warning-soft); }
+.tt-table .col-day { width: var(--day-w); }
+.tt-table .col-break { width: var(--break-w); }
+.tt-table tbody th {
+  background: var(--surface-2);
+  font-weight: 600;
+  text-align: left;
+  padding: 10px 12px;
+  color: var(--text-2);
+}
+.tt-table td.break { background: repeating-linear-gradient(-45deg, var(--surface-2), var(--surface-2) 6px, var(--surface-3) 6px, var(--surface-3) 12px); }
+.tt-table td.break .break-label { writing-mode: vertical-rl; transform: rotate(180deg); font-size: 0.78rem; color: var(--muted); margin: auto; display: block; text-align: center; padding: 6px 0; }
+.tt-table td.empty { height: 104px; }
+.tt-table td.lesson-cell { padding: 4px; height: 104px; vertical-align: top; }
+
+.lesson {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  height: 100%;
+  width: 100%;
+  min-height: 96px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--cat-other-line);
+  border-left-width: 4px;
+  background: var(--cat-other);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  line-height: 1.35;
+  overflow: hidden;
+}
+.lesson:hover { box-shadow: var(--shadow); }
+.lesson .ls-subject { font-weight: 600; font-size: 0.9rem; }
+.lesson .ls-meta { color: var(--text-2); font-size: 0.8rem; }
+.lesson .ls-time { color: var(--muted); font-size: 0.78rem; margin-top: auto; }
+.lesson.cat-vocational { background: var(--cat-vocational); border-color: var(--cat-vocational-line); }
+.lesson.cat-general { background: var(--cat-general); border-color: var(--cat-general-line); }
+.lesson.cat-activity { background: var(--cat-activity); border-color: var(--cat-activity-line); }
+.lesson.late { outline: 2px dashed var(--warning); outline-offset: -3px; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 0.85rem; color: var(--muted); margin-top: 10px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 14px; height: 14px; border-radius: 4px; border: 1px solid; display: inline-block; }
+.legend .cat-vocational { background: var(--cat-vocational); border-color: var(--cat-vocational-line); }
+.legend .cat-general { background: var(--cat-general); border-color: var(--cat-general-line); }
+.legend .cat-activity { background: var(--cat-activity); border-color: var(--cat-activity-line); }
+
+.tt-block { display: grid; gap: 10px; }
+.tt-block + .tt-block { margin-top: 28px; }
+.tt-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
+.tt-title h3 { margin: 0; }
+.tt-title .muted { font-size: 0.9rem; }
+
+/* มุมมองรายวัน (จอเล็ก) */
+.tt-days { display: none; gap: 12px; }
+.tt-day { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
+.tt-day h4 { margin: 0; padding: 10px 14px; background: var(--surface-2); font-size: 0.98rem; display: flex; justify-content: space-between; }
+.tt-day ul { list-style: none; margin: 0; padding: 10px; display: grid; gap: 8px; }
+.tt-day li.free { color: var(--muted); font-size: 0.88rem; padding: 4px 6px; }
+.tt-day .lesson { min-height: 0; }
+.tt-day .break-row { font-size: 0.82rem; color: var(--muted); text-align: center; padding: 2px; border-top: 1px dashed var(--border); border-bottom: 1px dashed var(--border); }
+
+@media (max-width: 720px) {
+  .tt { display: none; }
+  .tt-days { display: grid; }
+}
