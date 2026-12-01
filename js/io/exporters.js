@@ -27,22 +27,37 @@ export function download(filename, data, mime) {
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
-export function fileBaseName(result) {
+/** แถวคาบเรียนที่เกี่ยวข้องกับตารางที่เลือก */
+export function lessonsForSelection(result, sel) {
+  if (!sel || !sel.partial) return result.lessons;
+  return result.lessons.filter((l) => l.groupIds.some((g) => sel.groups.includes(g)) || l.teacherIds.some((t) => sel.teachers.includes(t)) || (l.roomId && sel.rooms.includes(l.roomId)));
+}
+
+function selSuffix(sel) {
+  if (!sel || !sel.partial) return '';
+  const ids = [...sel.groups, ...sel.teachers, ...sel.rooms];
+  const safe = ids.map((x) => String(x).replace(/[^A-Za-z0-9_-]/g, '')).filter(Boolean);
+  return ids.length <= 3 && safe.length === ids.length ? `-${safe.join('-')}` : `-selected${ids.length}`;
+}
+
+export function fileBaseName(result, sel) {
   const term = String(result?.term || '').replace(/[\\/]/g, '-');
   const d = new Date();
   const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}-${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}`;
-  return `timetable${term ? `-${term}` : ''}-${stamp}`;
+  return `timetable${term ? `-${term}` : ''}${selSuffix(sel)}-${stamp}`;
 }
 
 /** CSV: รายการคาบทั้งหมด หนึ่งแถวต่อหนึ่งคาบเรียน */
-export function exportCSV(result) {
-  const rows = [LESSON_HEADERS, ...result.lessons.map(lessonRow)];
-  download(`${fileBaseName(result)}.csv`, toCSV(rows), 'text/csv;charset=utf-8');
+export function exportCSV(result, sel) {
+  const rows = [LESSON_HEADERS, ...lessonsForSelection(result, sel).map(lessonRow)];
+  download(`${fileBaseName(result, sel)}.csv`, toCSV(rows), 'text/csv;charset=utf-8');
 }
 
-export function exportJSON(dataset, result, verification) {
-  const payload = { app: 'auto-timetable', version: 1, exportedAt: new Date().toISOString(), dataset, result, verification };
-  download(`${fileBaseName(result)}.json`, JSON.stringify(payload, null, 2), 'application/json');
+export function exportJSON(dataset, result, verification, sel) {
+  const partial = sel && sel.partial;
+  const out = partial ? { ...result, lessons: lessonsForSelection(result, sel) } : result;
+  const payload = { app: 'auto-timetable', version: 1, exportedAt: new Date().toISOString(), selection: partial ? { groups: sel.groups, teachers: sel.teachers, rooms: sel.rooms } : 'all', dataset, result: out, verification };
+  download(`${fileBaseName(result, sel)}.json`, JSON.stringify(payload, null, 2), 'application/json');
 }
 
 function gridSheet(result, view, id, title, subtitle) {
@@ -76,12 +91,13 @@ function gridSheet(result, view, id, title, subtitle) {
 }
 
 /** Excel: สรุป รายการคาบ ตารางแต่ละกลุ่ม ครู ห้อง และภาระงาน */
-export function exportXLSX(dataset, result, verification) {
+export function exportXLSX(dataset, result, verification, sel) {
   const sheets = [];
+  const pick = (list, key) => (sel ? list.filter((x) => sel[key].includes(x.id)) : list);
   const term = result.term || dataset.settings.term;
   const hard = verification.checks.filter((c) => c.type === 'hard');
   const soft = verification.checks.filter((c) => c.type === 'soft');
-  sheets.push({
+  if (!sel || sel.summary) sheets.push({
     name: 'สรุปผล',
     cols: [34, 16, 80],
     rows: [
@@ -95,7 +111,7 @@ export function exportXLSX(dataset, result, verification) {
     ],
     merges: ['A1:C1', 'A2:C2'],
   });
-  sheets.push({
+  if (!sel || sel.summary) sheets.push({
     name: 'ภาระงานสอน',
     freeze: 1,
     cols: [22, 16, 14, 10, 12, ...result.timeModel.days.map(() => 10), 50, 30, 14],
@@ -105,33 +121,33 @@ export function exportXLSX(dataset, result, verification) {
     ],
   });
   sheets.push({
-    name: 'รายการคาบทั้งหมด',
+    name: sel && sel.partial ? 'รายการคาบ' : 'รายการคาบทั้งหมด',
     freeze: 1,
     cols: [7, 11, 10, 10, 9, 18, 10, 34, 16, 26, 22, 26, 14, 20],
-    rows: [LESSON_HEADERS.map((v) => ({ v, s: XS.header })), ...result.lessons.map((l, i) => lessonRow(l, i).map((v) => ({ v, s: XS.cell })))],
+    rows: [LESSON_HEADERS.map((v) => ({ v, s: XS.header })), ...lessonsForSelection(result, sel).map((l, i) => lessonRow(l, i).map((v) => ({ v, s: XS.cell })))],
   });
-  for (const g of dataset.groups) {
+  for (const g of pick(dataset.groups, 'groups')) {
     const gs = verification.groupSummary.find((x) => x.id === g.id);
     sheets.push({ name: `กลุ่ม ${g.name}`, ...gridSheet(result, 'group', g.id, `ตารางเรียน กลุ่ม ${g.name} ภาคเรียนที่ ${term}`, `ครูที่ปรึกษา ${gs?.advisor || '-'}  นักเรียน ${g.students || '-'} คน  เรียน ${gs?.hours || 0} คาบ/สัปดาห์`) });
   }
-  for (const t of dataset.teachers) {
+  for (const t of pick(dataset.teachers, 'teachers')) {
     const ts = verification.teacherSummary.find((x) => x.id === t.id);
     sheets.push({ name: `ครู ${t.name}`, ...gridSheet(result, 'teacher', t.id, `ตารางสอน ${t.name} (${t.position || '-'}) ภาคเรียนที่ ${term}`, `แผนก ${t.department || '-'}  ชั่วโมงสอน ${ts?.hours || 0} ชม./สัปดาห์ (กำหนด ${t.minHours}-${t.maxHours})`) });
   }
-  for (const r of dataset.rooms) {
+  for (const r of pick(dataset.rooms, 'rooms')) {
     const rs = verification.roomSummary.find((x) => x.id === r.id);
     sheets.push({ name: `ห้อง ${r.name}`, ...gridSheet(result, 'room', r.id, `ตารางการใช้ห้อง ${r.name} ภาคเรียนที่ ${term}`, `ประเภท ${r.type || '-'}  ใช้งาน ${rs?.hours || 0} คาบ (${rs?.usage || 0}%)`) });
   }
   const bytes = writeXlsx(sheets);
-  download(`${fileBaseName(result)}.xlsx`, bytes, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  download(`${fileBaseName(result, sel)}.xlsx`, bytes, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
 }
 
-export async function exportPDF(dataset, result, verification, sections, onProgress) {
+export async function exportPDF(dataset, result, verification, sel, onProgress) {
   const { renderPdfPages } = await import('./pdf-render.js');
   const { imagesToPdf } = await import('./pdf-write.js');
-  const pages = await renderPdfPages(dataset, result, verification, sections, onProgress);
+  const pages = await renderPdfPages(dataset, result, verification, sel, onProgress);
   const bytes = imagesToPdf(pages, { title: `ตารางสอน ภาคเรียนที่ ${result.term || ''}` });
-  download(`${fileBaseName(result)}.pdf`, bytes, 'application/pdf');
+  download(`${fileBaseName(result, sel)}.pdf`, bytes, 'application/pdf');
   return pages.length;
 }
 

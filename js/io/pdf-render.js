@@ -281,10 +281,11 @@ function toJpeg(canvas) {
 }
 
 /**
- * sections: { groups, teachers, rooms, summary }
+ * sel: { summary: bool, groups: [id], teachers: [id], rooms: [id] } เลือกเฉพาะตารางที่ต้องการ
  * onProgress(done, total)
  */
-export async function renderPdfPages(dataset, result, verification, sections, onProgress = () => {}) {
+export async function renderPdfPages(dataset, result, verification, sel, onProgress = () => {}) {
+  const sections = sel;
   if (document.fonts && document.fonts.ready) await document.fonts.ready;
   const jobs = [];
   const term = result.term || dataset.settings.term;
@@ -293,7 +294,7 @@ export async function renderPdfPages(dataset, result, verification, sections, on
     const days = result.timeModel.days.map((d) => d.slice(0, 2)).join('/');
     const sumHeaders = ['ครูผู้สอน', 'ตำแหน่ง', 'แผนก', 'ชั่วโมง', 'กำหนด', `ชั่วโมงรายวัน (${days})`, 'วิชาที่สอน', 'สถานะ'];
     const sumWidths = [16, 12, 10, 7, 8, 16, 34, 10];
-    const sumRows = verification.teacherSummary.map((t) => ({
+    const sumRows = verification.teacherSummary.filter((t) => !sel.teachers.length || sel.teachers.includes(t.id) || !sel.partial).map((t) => ({
       cells: [t.name, t.position || '-', t.department || '-', `${t.hours}`, `${t.minHours}-${t.maxHours}`, t.perDay.join(' / '), t.subjects.join(', ') || '-', t.status],
       style: t.status === 'ผ่าน' ? 'ok' : 'bad',
     }));
@@ -319,8 +320,8 @@ export async function renderPdfPages(dataset, result, verification, sections, on
       });
     }
   }
-  if (sections.groups) {
-    for (const g of dataset.groups) {
+  {
+    for (const g of dataset.groups.filter((x) => sel.groups.includes(x.id))) {
       const gs = verification.groupSummary.find((x) => x.id === g.id);
       jobs.push(async (ctx) => {
         const y = header(ctx, `ตารางเรียน กลุ่ม ${g.name}`, `ระดับชั้น ${g.level || '-'}   นักเรียน ${g.students || '-'} คน   ครูที่ปรึกษา ${gs?.advisor || '-'}   เรียนรวม ${gs?.hours || 0} คาบต่อสัปดาห์`, term);
@@ -328,8 +329,8 @@ export async function renderPdfPages(dataset, result, verification, sections, on
       });
     }
   }
-  if (sections.teachers) {
-    for (const t of dataset.teachers) {
+  {
+    for (const t of dataset.teachers.filter((x) => sel.teachers.includes(x.id))) {
       const ts = verification.teacherSummary.find((x) => x.id === t.id);
       jobs.push(async (ctx) => {
         const y = header(ctx, `ตารางสอน ${t.name}`, `ตำแหน่ง ${t.position || '-'}   แผนก ${t.department || '-'}   ชั่วโมงสอน ${ts?.hours || 0} ชม./สัปดาห์ (กำหนด ${t.minHours}-${t.maxHours})`, term);
@@ -337,8 +338,8 @@ export async function renderPdfPages(dataset, result, verification, sections, on
       });
     }
   }
-  if (sections.rooms) {
-    for (const r of dataset.rooms) {
+  {
+    for (const r of dataset.rooms.filter((x) => sel.rooms.includes(x.id))) {
       const rs = verification.roomSummary.find((x) => x.id === r.id);
       jobs.push(async (ctx) => {
         const y = header(ctx, `ตารางการใช้ห้อง ${r.name}`, `ประเภท ${r.type || '-'}   ใช้งาน ${rs?.hours || 0} คาบ (${rs?.usage || 0}%)`, term);

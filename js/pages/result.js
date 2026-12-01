@@ -7,7 +7,6 @@ import { normalizeDataset } from '../core/model.js';
 import { verifyResult } from '../scheduler/verify.js';
 import { timetableHTML, legendHTML, bindLessonDetails } from '../ui/timetable-view.js';
 import { exportCSV, exportJSON, exportXLSX, exportPDF } from '../io/exporters.js';
-import * as db from '../core/supabase.js';
 
 let tab = 'groups';
 const selection = { groups: 'all', teachers: 'all', rooms: 'all' };
@@ -141,7 +140,7 @@ function view() {
       <div>
         <div class="eyebrow">ขั้นที่ 3</div>
         <h1>ผลลัพธ์และส่งออก</h1>
-        <p>ภาคเรียน ${result.term || '-'} | สร้างเมื่อ ${new Date(result.createdAt).toLocaleString('th-TH')} | กดที่ช่องวิชาเพื่อดูรายละเอียด</p>
+        <p>ภาคเรียน ${result.term || '-'} | สร้างเมื่อ ${new Date(result.createdAt).toLocaleString('th-TH')} | กดที่ช่องวิชาเพื่อดูรายละเอียด | ส่งออกเลือกเฉพาะตารางที่ต้องการได้</p>
       </div>
       <div class="page-actions">
         <button class="btn" type="button" data-exp="csv">${icon('download')} CSV</button>
@@ -149,7 +148,6 @@ function view() {
         <button class="btn" type="button" data-exp="json">${icon('download')} JSON</button>
         <button class="btn btn-primary" type="button" data-exp="pdf">${icon('download')} PDF</button>
         <button class="btn btn-ghost" type="button" data-exp="print">${icon('printer')} พิมพ์</button>
-        ${db.isConfigured() ? html`<button class="btn btn-outline" type="button" data-exp="cloud">${icon('cloud')} บันทึกขึ้น Supabase</button>` : ''}
       </div>
     </div>
 
@@ -170,35 +168,105 @@ function view() {
     </div>`;
 }
 
-function openPdfDialog() {
+const FORMATS = [
+  ['xlsx', 'Excel (.xlsx)'],
+  ['pdf', 'PDF'],
+  ['csv', 'CSV'],
+  ['json', 'JSON'],
+];
+
+/** ค่าที่เลือกไว้ล่วงหน้า: ถ้ากำลังดูตารางใดอยู่ ให้เลือกเฉพาะตารางนั้น */
+function defaultSelection() {
+  const { dataset } = ctx;
+  const one = (kind) => selection[kind] !== 'all' && (tab === kind) ? [selection[kind]] : null;
+  const single = one('groups') || one('teachers') || one('rooms');
+  if (single) {
+    return { summary: false, groups: one('groups') || [], teachers: one('teachers') || [], rooms: one('rooms') || [] };
+  }
+  return { summary: true, groups: dataset.groups.map((g) => g.id), teachers: dataset.teachers.map((t) => t.id), rooms: dataset.rooms.map((r) => r.id) };
+}
+
+function pickList(kind, label, items, selected) {
+  if (!items.length) return '';
+  return html`<fieldset class="export-group">
+    <legend>${label} <span class="muted">(<span data-count="${kind}">${selected.length}</span>/${items.length})</span></legend>
+    <div class="row" style="gap:6px;margin-bottom:8px">
+      <button class="btn btn-sm" type="button" data-all="${kind}">เลือกทั้งหมด</button>
+      <button class="btn btn-sm btn-ghost" type="button" data-none="${kind}">ไม่เลือก</button>
+    </div>
+    <div class="export-items">${items.map((i) => html`<label class="check"><input type="checkbox" name="${kind}" value="${i.id}" ${selected.includes(i.id) ? 'checked' : ''} /> ${i.name}</label>`)}</div>
+  </fieldset>`;
+}
+
+function openExportDialog(format) {
   const { dataset, result, verification } = ctx;
+  const sel = defaultSelection();
   openModal({
-    title: 'ส่งออกเป็น PDF',
-    body: html`<form id="pdfForm" class="stack">
-      <p class="muted" style="margin:0">เลือกเนื้อหาที่ต้องการ ไฟล์เป็นกระดาษ A4 แนวนอน หน้าละหนึ่งตาราง</p>
-      <label class="check"><input type="checkbox" name="summary" checked /> สรุปภาระงานสอนและรายงานเงื่อนไข</label>
-      <label class="check"><input type="checkbox" name="groups" checked /> ตารางเรียนทุกกลุ่ม (${dataset.groups.length} หน้า)</label>
-      <label class="check"><input type="checkbox" name="teachers" checked /> ตารางสอนครูทุกคน (${dataset.teachers.length} หน้า)</label>
-      <label class="check"><input type="checkbox" name="rooms" /> ตารางการใช้ห้องทุกห้อง (${dataset.rooms.length} หน้า)</label>
-      <div id="pdfProgress" aria-live="polite"></div>
+    title: 'ส่งออกตาราง',
+    wide: true,
+    body: html`<form id="expForm" class="stack">
+      <fieldset style="border:0;padding:0;margin:0">
+        <legend class="label" style="font-weight:600;margin-bottom:6px">รูปแบบไฟล์</legend>
+        <div class="segmented">${FORMATS.map(([k, label]) => html`<label><input type="radio" name="format" value="${k}" ${k === format ? 'checked' : ''} /><span>${label}</span></label>`)}</div>
+      </fieldset>
+      <p class="muted" style="margin:0" id="expHint"></p>
+      <label class="check" id="summaryRow"><input type="checkbox" name="summary" ${sel.summary ? 'checked' : ''} /> สรุปผล ภาระงานสอน และรายงานตรวจเงื่อนไข</label>
+      ${pickList('groups', 'ตารางเรียนกลุ่ม', dataset.groups, sel.groups)}
+      ${pickList('teachers', 'ตารางสอนครู', dataset.teachers, sel.teachers)}
+      ${pickList('rooms', 'ตารางการใช้ห้อง', dataset.rooms, sel.rooms)}
+      <div id="expProgress" aria-live="polite"></div>
     </form>`,
-    footer: html`<button class="btn" type="button" data-close>ยกเลิก</button><button class="btn btn-primary" type="submit" form="pdfForm">${icon('download')} สร้างไฟล์ PDF</button>`,
+    footer: html`<button class="btn" type="button" data-close>ยกเลิก</button><button class="btn btn-primary" type="submit" form="expForm">${icon('download')} ดาวน์โหลด</button>`,
     onOpen(modal, close) {
-      const form = $('#pdfForm', modal);
+      const form = $('#expForm', modal);
+      const hints = {
+        xlsx: 'Excel: แต่ละตารางที่เลือกแยกเป็นชีต พร้อมรายการคาบของตารางที่เลือก',
+        pdf: 'PDF: กระดาษ A4 แนวนอน หน้าละหนึ่งตาราง',
+        csv: 'CSV: รายการคาบเรียนเฉพาะของกลุ่ม ครู หรือห้องที่เลือก (หนึ่งแถวต่อหนึ่งคาบ)',
+        json: 'JSON: ข้อมูลนำเข้าทั้งหมด และคาบเรียนเฉพาะของตารางที่เลือก',
+      };
+      const refresh = () => {
+        const f = form.format.value;
+        $('#expHint', modal).textContent = hints[f];
+        $('#summaryRow', modal).style.display = f === 'xlsx' || f === 'pdf' ? '' : 'none';
+        for (const k of ['groups', 'teachers', 'rooms']) {
+          const c = $(`[data-count="${k}"]`, modal);
+          if (c) c.textContent = $$(`input[name="${k}"]:checked`, modal).length;
+        }
+      };
+      refresh();
+      form.addEventListener('change', refresh);
+      form.addEventListener('click', (e) => {
+        const all = e.target.closest('[data-all]');
+        const none = e.target.closest('[data-none]');
+        if (all) $$(`input[name="${all.dataset.all}"]`, modal).forEach((x) => (x.checked = true));
+        if (none) $$(`input[name="${none.dataset.none}"]`, modal).forEach((x) => (x.checked = false));
+        if (all || none) refresh();
+      });
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
-        const sections = { summary: form.summary.checked, groups: form.groups.checked, teachers: form.teachers.checked, rooms: form.rooms.checked };
-        if (!Object.values(sections).some(Boolean)) return toast('เลือกอย่างน้อย 1 หัวข้อ', 'bad');
-        const out = $('#pdfProgress', modal);
+        const f = form.format.value;
+        const pick = (k) => $$(`input[name="${k}"]:checked`, modal).map((x) => x.value);
+        const chosen = { summary: (f === 'xlsx' || f === 'pdf') && form.summary.checked, groups: pick('groups'), teachers: pick('teachers'), rooms: pick('rooms') };
+        chosen.partial = chosen.groups.length < dataset.groups.length || chosen.teachers.length < dataset.teachers.length || chosen.rooms.length < dataset.rooms.length;
+        const any = chosen.groups.length + chosen.teachers.length + chosen.rooms.length;
+        if (!any && !chosen.summary) return toast('กรุณาเลือกอย่างน้อย 1 ตาราง', 'bad');
+        if (!any && (f === 'csv' || f === 'json')) return toast('กรุณาเลือกกลุ่ม ครู หรือห้องอย่างน้อย 1 รายการ', 'bad');
+        const out = $('#expProgress', modal);
         $$('button', modal).forEach((b) => (b.disabled = true));
         try {
-          const n = await exportPDF(dataset, result, verification, sections, (d, t) => {
-            out.innerHTML = String(html`<div class="row" style="margin-bottom:6px"><span class="spinner"></span> กำลังสร้างหน้า ${d}/${t}</div><div class="progress"><div class="progress-bar" style="width:${Math.round((d / t) * 100)}%"></div></div>`);
-          });
-          toast(`สร้าง PDF ${n} หน้าแล้ว`, 'ok');
+          if (f === 'csv') exportCSV(result, chosen);
+          if (f === 'json') exportJSON(dataset, result, verification, chosen);
+          if (f === 'xlsx') exportXLSX(dataset, result, verification, chosen);
+          if (f === 'pdf') {
+            const n = await exportPDF(dataset, result, verification, chosen, (d, t) => {
+              out.innerHTML = String(html`<div class="row" style="margin-bottom:6px"><span class="spinner"></span> กำลังสร้างหน้า ${d}/${t}</div><div class="progress"><div class="progress-bar" style="width:${Math.round((d / t) * 100)}%"></div></div>`);
+            });
+            toast(`สร้าง PDF ${n} หน้าแล้ว`, 'ok');
+          } else toast('ดาวน์โหลดไฟล์แล้ว', 'ok');
           close();
         } catch (err) {
-          toast(`สร้าง PDF ไม่สำเร็จ: ${err.message}`, 'bad', 6000);
+          toast(`ส่งออกไม่สำเร็จ: ${err.message}`, 'bad', 6000);
           $$('button', modal).forEach((b) => (b.disabled = false));
         }
       });
@@ -233,21 +301,8 @@ export function mount(el) {
     }
     const x = e.target.closest('[data-exp]');
     if (!x || !ctx) return;
-    const { dataset, result, verification } = ctx;
-    try {
-      if (x.dataset.exp === 'csv') exportCSV(result);
-      if (x.dataset.exp === 'xlsx') exportXLSX(dataset, result, verification);
-      if (x.dataset.exp === 'json') exportJSON(dataset, result, verification);
-      if (x.dataset.exp === 'pdf') return openPdfDialog();
-      if (x.dataset.exp === 'print') return window.print();
-      if (x.dataset.exp === 'cloud') {
-        await db.saveTimetable({ projectId: state.projectId, name: `ตารางสอน ${result.term || ''} ${new Date().toLocaleString('th-TH')}`.trim(), result, verification });
-        return toast('บันทึกตารางขึ้น Supabase แล้ว', 'ok');
-      }
-      toast('ดาวน์โหลดไฟล์แล้ว', 'ok');
-    } catch (err) {
-      toast(err.message || String(err), 'bad', 6000);
-    }
+    if (x.dataset.exp === 'print') return window.print();
+    openExportDialog(x.dataset.exp);
   });
   el.addEventListener('input', (e) => {
     if (e.target.id === 'lessonSearch') {

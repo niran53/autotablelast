@@ -375,3 +375,8 @@
 .file-report .fname { font-weight: 500; word-break: break-all; }
 
 .noscript { padding: 20px; text-align: center; }
+
+/* หน้าต่างส่งออก */
+.export-group { border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; margin: 0; }
+.export-group legend { font-weight: 600; padding: 0 6px; }
+.export-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px 14px; max-height: 190px; overflow-y: auto; }
