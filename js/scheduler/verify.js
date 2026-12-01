@@ -45,7 +45,18 @@ export function verifyResult(dataset, result) {
   const dayStart = toMin(s.dayStart);
   const lunchS = toMin(s.lunchStart);
   const lunchE = toMin(s.lunchEnd);
-  add('dayStart', `คาบเรียนเริ่มตั้งแต่ ${s.dayStart} น.`, 'hard', L.filter((l) => l.s < dayStart).map((l) => `${l.subjectName} เริ่ม ${l.start}`), `ทุกวันเริ่มคาบแรก ${s.dayStart} น.`);
+  const startProbs = L.filter((l) => l.s < dayStart).map((l) => `${l.subjectName} เริ่ม ${l.start}`);
+  if (s.startEveryDay !== false) {
+    for (const g of dataset.groups) {
+      days.forEach((day, di) => {
+        const ls = L.filter((l) => l.dayIndex === di && l.groupIds.includes(g.id));
+        const first = ls.length ? Math.min(...ls.map((l) => l.s)) : null;
+        if (first === null) startProbs.push(`${g.name} ไม่มีคาบเรียนวัน${day}`);
+        else if (first !== dayStart) startProbs.push(`${g.name} วัน${day} เริ่มเรียน ${ls.find((l) => l.s === first).start} น. (ต้องเริ่ม ${s.dayStart} น.)`);
+      });
+    }
+  }
+  add('dayStart', `คาบเรียนเริ่มที่เวลา ${s.dayStart} น. ของทุกวัน`, 'hard', startProbs, `ทุกกลุ่มเริ่มเรียน ${s.dayStart} น. ครบทุกวัน`);
   add('lunch', `พักเที่ยงพร้อมกัน ${s.lunchStart}-${s.lunchEnd} น.`, 'hard', L.filter((l) => overlaps(l.s, l.e, lunchS, lunchE)).map((l) => `${l.subjectName} (${l.groupNames.join(', ')}) วัน${l.day} ${l.start}-${l.end}`), 'ไม่มีคาบเรียนในช่วงพักเที่ยง');
 
   // ชั่วโมงสอนของครู

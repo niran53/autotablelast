@@ -67,6 +67,7 @@ function settingsHTML() {
       <div class="field"><label for="st-le">พักเที่ยงสิ้นสุด</label><input class="input" id="st-le" name="lunchEnd" type="time" value="${s.lunchEnd}" /></div>
       <div class="field"><label for="st-latest">เลิกเรียนช้าสุดที่ยอมได้</label><input class="input" id="st-latest" name="latestEnd" type="time" value="${s.latestEnd}" /><span class="hint">ใช้เมื่อจำเป็นจริง ๆ เท่านั้น</span></div>
       <div class="field"><span class="label">การฉีกคาบ</span><label class="check"><input type="checkbox" name="allowSplit" ${s.allowSplit !== false ? 'checked' : ''} /> ยอมแบ่งคาบของวิชาออกเป็นช่วงถ้าจัดต่อเนื่องไม่ได้</label></div>
+      <div class="field"><span class="label">เวลาเริ่มเรียน</span><label class="check"><input type="checkbox" name="startEveryDay" ${s.startEveryDay !== false ? 'checked' : ''} /> ทุกกลุ่มต้องเริ่มเรียนคาบแรกทุกวัน (ไม่มีคาบว่างตอนเช้า)</label></div>
       <fieldset class="field full" style="border:0;padding:0;margin:0"><legend class="label">วันเรียน</legend>
         <div class="row">${ALL_DAYS.map((d) => html`<label class="check"><input type="checkbox" name="days" value="${d}" ${days.includes(d) ? 'checked' : ''} /> ${d}</label>`)}</div>
       </fieldset>
@@ -242,7 +243,7 @@ export function bindDataEditor(root, rerender) {
     const f = e.target;
     const days = $$('input[name="days"]:checked', f).map((x) => x.value);
     if (!days.length) return toast('ต้องเลือกวันเรียนอย่างน้อย 1 วัน', 'bad');
-    const vals = { term: f.term.value.trim(), periodMinutes: Number(f.periodMinutes.value) || 60, dayStart: f.dayStart.value, preferredEnd: f.preferredEnd.value, lunchStart: f.lunchStart.value, lunchEnd: f.lunchEnd.value, latestEnd: f.latestEnd.value, allowSplit: f.allowSplit.checked, days };
+    const vals = { term: f.term.value.trim(), periodMinutes: Number(f.periodMinutes.value) || 60, dayStart: f.dayStart.value, preferredEnd: f.preferredEnd.value, lunchStart: f.lunchStart.value, lunchEnd: f.lunchEnd.value, latestEnd: f.latestEnd.value, allowSplit: f.allowSplit.checked, startEveryDay: f.startEveryDay.checked, days };
     if (toMin(vals.lunchEnd) <= toMin(vals.lunchStart)) return toast('เวลาพักเที่ยงสิ้นสุดต้องหลังเวลาเริ่ม', 'bad');
     updateSettings(vals);
     toast('บันทึกการตั้งค่าแล้ว', 'ok');

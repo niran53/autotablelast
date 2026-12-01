@@ -93,6 +93,7 @@ function normalizeSettings(raw = {}, errors, warnings) {
     s.latestEnd = s.preferredEnd;
   }
   s.allowSplit = raw.allowSplit === undefined ? true : parseBool(raw.allowSplit);
+  s.startEveryDay = raw.startEveryDay === undefined ? true : parseBool(raw.startEveryDay);
   s.term = String(s.term ?? '').trim();
   return s;
 }

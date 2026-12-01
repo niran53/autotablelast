@@ -12,6 +12,7 @@ export const WEIGHTS = {
   minHourDeficit: 2000, // ครูได้ชั่วโมงไม่ถึงขั้นต่ำ
   maxHourExcess: 2000, // ครูได้ชั่วโมงเกินสูงสุด
   missingDailyDay: 2000, // ครูที่ต้องสอนทุกวันแต่มีวันที่ไม่มีคาบ
+  lateStart: 2000, // กลุ่มเรียนไม่ได้เริ่มเรียนคาบแรกของวัน
   lateHour: 40, // เรียนเลยเวลาที่ไม่ควรเกิน (ต่อกลุ่มต่อชั่วโมง)
   avoidHour: 30, // สอนในเวลาที่ครูขอเลี่ยง
   extraSplit: 25, // วิชาที่ถูกฉีกเป็นหลายช่วงเกินจำเป็น
@@ -367,6 +368,7 @@ class State {
     // ช่องว่างของนักเรียน: เน้นให้คาบติดกับคาบที่มีอยู่แล้วในวันนั้น
     for (const g of u.groups) {
       const base = g * DP + d * P;
+      if (prob.dataset.settings.startEveryDay !== false && this.gBusy[base] === -1) cost += p === 0 ? -50 : 3;
       let any = false;
       let adj = false;
       for (let q = 0; q < P; q += 1) {
@@ -403,7 +405,7 @@ class State {
 export function evaluate(st) {
   const prob = st.prob;
   const { D, P, DP, tm, teachers, groups } = prob;
-  const parts = { unplaced: 0, minDeficit: 0, maxExcess: 0, missingDays: 0, late: 0, avoid: 0, extraSplit: 0, splitSameDay: 0, balance: 0, groupGap: 0, teacherGap: 0, roomChange: 0 };
+  const parts = { unplaced: 0, minDeficit: 0, maxExcess: 0, missingDays: 0, lateStart: 0, late: 0, avoid: 0, extraSplit: 0, splitSameDay: 0, balance: 0, groupGap: 0, teacherGap: 0, roomChange: 0 };
   const taught = new Float64Array(teachers.length);
 
   for (const c of st.chunks) {
@@ -494,9 +496,10 @@ export function evaluate(st) {
         }
       }
       if (n > 0) parts.groupGap += last - first + 1 - n;
+      if (prob.dataset.settings.startEveryDay !== false && st.gBusy[base] === -1) parts.lateStart += 1;
     }
   }
-  const hard = parts.unplaced * WEIGHTS.unplacedHour + parts.minDeficit * WEIGHTS.minHourDeficit + parts.maxExcess * WEIGHTS.maxHourExcess + parts.missingDays * WEIGHTS.missingDailyDay;
+  const hard = parts.unplaced * WEIGHTS.unplacedHour + parts.minDeficit * WEIGHTS.minHourDeficit + parts.maxExcess * WEIGHTS.maxHourExcess + parts.missingDays * WEIGHTS.missingDailyDay + parts.lateStart * WEIGHTS.lateStart;
   const soft = parts.late * WEIGHTS.lateHour + parts.avoid * WEIGHTS.avoidHour + parts.extraSplit * WEIGHTS.extraSplit + parts.splitSameDay * WEIGHTS.splitSameDay + parts.balance * WEIGHTS.balance + parts.groupGap * WEIGHTS.groupGap + parts.teacherGap * WEIGHTS.teacherGap + parts.roomChange * WEIGHTS.roomChange;
   return { total: hard + soft, hard, soft, parts, taught };
 }
@@ -841,6 +844,66 @@ function improve(st, prob, rand, deadline, onTick) {
     return true;
   };
 
+  // ซ่อมกลุ่มที่ไม่ได้เริ่มเรียนคาบแรก: ย้ายคาบของกลุ่มนั้นมาไว้คาบแรกของวัน (ดันคาบที่ขวางออก)
+  const moveFixStart = (tx) => {
+    const { D, P, DP } = prob;
+    const holes = [];
+    for (const g of prob.groups) for (let d = 0; d < D; d += 1) if (st.gBusy[g.idx * DP + d * P] === -1) holes.push({ g: g.idx, d });
+    if (!holes.length) return false;
+    const { g, d } = holes[Math.floor(rand() * holes.length)];
+    const mine = st.chunks.filter((c) => c.d >= 0 && !c.fixed && prob.units[c.unit].groups.includes(g) && prob.units[c.unit].groups.length === 1);
+    if (!mine.length) return false;
+    const c = mine[Math.floor(rand() * mine.length)];
+    if (!prob.validStarts[c.len].includes(0)) return false;
+    touchChunk(tx, c.id);
+    st.unplace(c.id);
+    const u = prob.units[c.unit];
+    const ts = st.teachersOf(c.unit);
+    const victims = new Set();
+    for (let k = 0; k < c.len; k += 1) {
+      const slot = d * P + k;
+      for (const t of ts) {
+        if (prob.teachers[t].hard[slot]) return false;
+        const v = st.tBusy[t * DP + slot];
+        if (v !== -1) victims.add(v);
+      }
+      const v = st.gBusy[g * DP + slot];
+      if (v !== -1) victims.add(v);
+    }
+    let room = -1;
+    if (u.needsRoom) {
+      room = st.chunks[c.id].room >= 0 ? -1 : -1;
+      let bestN = Infinity;
+      for (const r of u.rooms) {
+        let n = 0;
+        for (let k = 0; k < c.len; k += 1) if (st.rBusy[r * DP + d * P + k] !== -1) n += 1;
+        if (n < bestN) {
+          bestN = n;
+          room = r;
+        }
+      }
+      for (let k = 0; k < c.len; k += 1) {
+        const v = st.rBusy[room * DP + d * P + k];
+        if (v !== -1) victims.add(v);
+      }
+    }
+    for (const v of victims) if (st.chunks[v].fixed) return false;
+    for (const v of victims) {
+      touchChunk(tx, v);
+      st.unplace(v);
+    }
+    if (!st.freeFor(c, d, 0, ts)) return false;
+    st.place(c.id, d, 0, room);
+    for (const v of victims) {
+      const c2 = st.candidates(v);
+      if (c2.length) {
+        c2.sort((a, b) => a.cost - b.cost);
+        st.place(v, c2[0].d, c2[0].p, c2[0].room);
+      }
+    }
+    return true;
+  };
+
   while (now() < deadline) {
     iter += 1;
     const unplacedIds = st.chunks.filter((c) => c.d < 0).map((c) => c.id);
@@ -861,6 +924,7 @@ function improve(st, prob, rand, deadline, onTick) {
     let ok;
     if (unplacedIds.length && r < 0.5) ok = moveInsert(tx, unplacedIds);
     else if (cur.parts.missingDays > 0 && r < 0.65) ok = moveFixDaily(tx);
+    else if (cur.parts.lateStart > 0 && r < 0.72) ok = moveFixStart(tx);
     else if (r < 0.75) ok = moveRelocate(tx);
     else if (r < 0.9) ok = moveSwap(tx);
     else ok = moveReteach(tx);

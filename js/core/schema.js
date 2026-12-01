@@ -73,6 +73,7 @@ export const SETTINGS_FIELDS = [
   { key: 'preferredEnd', label: 'ไม่ควรเรียนเกิน', type: 'time', example: '17:00' },
   { key: 'latestEnd', label: 'เลิกเรียนช้าสุดที่ยอมได้', type: 'time', example: '18:00' },
   { key: 'allowSplit', label: 'ยอมฉีกคาบถ้าจำเป็น', type: 'bool', example: 'ใช่' },
+  { key: 'startEveryDay', label: 'ทุกกลุ่มเริ่มเรียนคาบแรกทุกวัน', type: 'bool', example: 'ใช่' },
 ];
 
 export const SETTINGS_TABLE = {
@@ -91,6 +92,7 @@ export const DEFAULT_SETTINGS = {
   preferredEnd: '17:00',
   latestEnd: '18:00',
   allowSplit: true,
+  startEveryDay: true,
 };
 
 export function emptyDataset() {
